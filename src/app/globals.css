@@ -24,3 +24,31 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+html, body, #__next {
+  height: 100%;
+}
+
+/* --- Leaflet fixes (Tailwind preflight can break tiles) --- */
+/* Ensure Leaflet tiles and images aren't constrained by preflight max-width */
+.leaflet-container .leaflet-pane img,
+.leaflet-container .leaflet-tile,
+.leaflet-container img.leaflet-image-layer,
+.leaflet-container .leaflet-marker-icon,
+.leaflet-container .leaflet-marker-shadow {
+  max-width: none !important;
+}
+
+/* Provide a neutral background so missing tiles aren't pure black in dark mode */
+.leaflet-container {
+  background: #e5e5e5;
+}
+
+/* Improve contrast for Leaflet popups on white background */
+.leaflet-popup-content,
+.leaflet-popup-content-wrapper {
+  color: #111;
+}
+.leaflet-tooltip {
+  color: #111;
+}
