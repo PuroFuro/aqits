@@ -42,10 +42,9 @@ async function connectMongo() {
   await mongoClient.connect();
   const db = mongoClient.db(MONGODB_DB);
   collection = db.collection(MONGODB_COLLECTION);
-  // Helpful indexes
+  // Indexes for new schema (Location + recency)
   try {
-    await collection.createIndex({ ts: -1 }); // by time
-    await collection.createIndex({ locationId: 1, ts: -1 }); // query by location/time
+    await collection.createIndex({ Location: 1, _id: -1 });
   } catch (e) {
     console.warn('[ingestor] index creation warning:', e?.message || String(e));
   }
@@ -80,13 +79,16 @@ function connectMqtt() {
       return; // ignore non-JSON
     }
     try {
-      // Normalize timestamps
-      const tsMs = typeof msg.ts === 'number' ? msg.ts : Date.now();
+      // Store only requested fields
       const doc = {
-        ...msg,
-        ts: new Date(tsMs), // Date for time-series queries
-        tsMs,               // original ms value
-        ingestedAt: new Date(),
+        Location: msg.name || msg.locationId || 'Unknown',
+        Quality: msg.quality,
+        AQI: typeof msg.aqi === 'number' ? msg.aqi : undefined,
+        PM25: typeof msg.pm25 === 'number' ? msg.pm25 : undefined,
+        CO: typeof msg.co === 'number' ? msg.co : undefined,
+        NO2: typeof msg.no2 === 'number' ? msg.no2 : undefined,
+        Temp: typeof msg.temperature === 'number' ? msg.temperature : undefined,
+        Humidity: typeof msg.humidity === 'number' ? msg.humidity : undefined,
       };
       await collection.insertOne(doc);
     } catch (e) {

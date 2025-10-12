@@ -6,6 +6,7 @@ export const dynamic = 'force-dynamic'
 
 type Query = {
   locationId?: string
+  location?: string
   from?: string
   to?: string
   limit?: string
@@ -16,6 +17,7 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
   const q: Query = {
     locationId: searchParams.get('locationId') || undefined,
+    location: searchParams.get('location') || undefined,
     from: searchParams.get('from') || undefined,
     to: searchParams.get('to') || undefined,
     limit: searchParams.get('limit') || undefined,
@@ -30,40 +32,42 @@ export async function GET(req: NextRequest) {
     return new Response(JSON.stringify({ error: 'MONGODB_URI is not set' }), { status: 500, headers: { 'Content-Type': 'application/json' } })
   }
 
-  const { MongoClient } = await import('mongodb')
-  const client = new MongoClient(uri)
+  const mongoMod: any = await import('mongodb')
+  const client = new mongoMod.MongoClient(uri)
 
   try {
     await client.connect()
     const coll = client.db(dbName).collection(collName)
 
     const filter: any = {}
-    if (q.locationId) filter.locationId = q.locationId
+    const loc = q.location || q.locationId
+    if (loc) filter.Location = loc
 
-    const timeFilter: any = {}
+    // Use ObjectId time component for range filtering since docs no longer store ts
+    const idRange: any = {}
     if (q.from) {
-      const fromDate = new Date(isNaN(+q.from!) ? q.from! : +q.from!)
-      if (!isNaN(fromDate.getTime())) timeFilter.$gte = fromDate
+      const fromDate = parseDateParam(q.from)
+      if (fromDate) idRange.$gte = mongoMod.ObjectId.createFromTime(Math.floor(fromDate.getTime() / 1000))
     }
     if (q.to) {
-      const toDate = new Date(isNaN(+q.to!) ? q.to! : +q.to!)
-      if (!isNaN(toDate.getTime())) timeFilter.$lte = toDate
+      const toDate = parseDateParam(q.to)
+      if (toDate) idRange.$lte = mongoMod.ObjectId.createFromTime(Math.floor(toDate.getTime() / 1000))
     }
-    if (Object.keys(timeFilter).length) filter.ts = timeFilter
+    if (Object.keys(idRange).length) filter._id = idRange
 
-    let cursor = coll.find(filter).sort({ ts: -1 })
+    let cursor = coll.find(filter).sort({ _id: -1 })
 
     // latest=true returns only the latest per location or latest overall if no locationId
     if (q.latest === 'true') {
-      if (q.locationId) {
-        const doc = await coll.find({ locationId: q.locationId }).sort({ ts: -1 }).limit(1).next()
+      if (loc) {
+        const doc = await coll.find({ Location: loc }).sort({ _id: -1 }).limit(1).next()
         return jsonResponse(doc ? [doc] : [])
       } else {
         const docs = await coll.aggregate([
-          { $sort: { locationId: 1, ts: -1 } },
-          { $group: { _id: '$locationId', doc: { $first: '$$ROOT' } } },
+          { $sort: { Location: 1, _id: -1 } },
+          { $group: { _id: '$Location', doc: { $first: '$$ROOT' } } },
           { $replaceWith: '$doc' },
-          { $sort: { locationId: 1 } },
+          { $sort: { Location: 1 } },
         ]).toArray()
         return jsonResponse(docs)
       }
@@ -85,4 +89,10 @@ function jsonResponse(data: any) {
   return new Response(JSON.stringify(data), {
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   })
+}
+
+function parseDateParam(v: string): Date | null {
+  const n = Number(v)
+  const d = isNaN(n) ? new Date(v) : new Date(n)
+  return isNaN(d.getTime()) ? null : d
 }
