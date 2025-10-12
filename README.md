@@ -51,6 +51,27 @@ You can persist all incoming measurements to MongoDB Atlas using the ingestor sc
 
 The ingestor subscribes to `MQTT_TOPIC` and inserts each JSON message. It creates helpful indexes on `ts` and `(locationId, ts)` and stores timestamps as both Date (`ts`) and epoch milliseconds (`tsMs`).
 
+## Query stored measurements via API
+Once the ingestor is running and your MongoDB env is set, you can retrieve data from the app’s API.
+
+Endpoint:
+- `GET /api/measurements`
+
+Query parameters:
+- `locationId` (optional): filter by location id (e.g., `main-its`)
+- `from` (optional): ISO datetime or epoch ms (inclusive)
+- `to` (optional): ISO datetime or epoch ms (inclusive)
+- `limit` (optional): max docs to return (1–1000, default 100)
+- `latest` (optional): `true` to get only the latest document(s)
+  - If `locationId` provided → latest for that location
+  - If not provided → latest per each location
+
+Examples:
+- Latest per location: `/api/measurements?latest=true`
+- Latest for Main ITS only: `/api/measurements?latest=true&locationId=main-its`
+- Last 200 docs for Bundaran ITS in a time range:
+  `/api/measurements?locationId=bundaran-its&from=2025-10-10T00:00:00Z&to=2025-10-12T23:59:59Z&limit=200`
+
 ## Offline/local development (optional)
 If you prefer to run locally without HiveMQ:
 

@@ -4,18 +4,13 @@
 
 const mqtt = require('mqtt');
 
-// Primary target (hardcoded to HiveMQ Cloud). Supports:
-// - mqtts://<host>:8883 (TLS over TCP)
-// - wss://<host>:8884/mqtt (TLS over WebSocket)
-// NOTE: Credentials are hardcoded per request. For production, prefer env vars.
 const MQTT_URL = 'mqtts://5505b4c10bd84f149fa523af0a274d2a.s1.eu.hivemq.cloud:8883';
 const MQTT_USERNAME = 'puro1';
 const MQTT_PASSWORD = 'PuroFuro1';
 const MQTT_TOPIC = 'aqits/measurements';
 const MQTT_RETAIN = (process.env.MQTT_RETAIN === '1' || process.env.MQTT_RETAIN === 'true');
 
-// Optional secondary target (e.g., publish to a second broker/topic)
-const MQTT_URL_2 = process.env.MQTT_URL_2; // e.g., wss://<host>:8884/mqtt
+const MQTT_URL_2 = process.env.MQTT_URL_2; 
 const MQTT_USERNAME_2 = process.env.MQTT_USERNAME_2 || process.env.MQTT2_USERNAME;
 const MQTT_PASSWORD_2 = process.env.MQTT_PASSWORD_2 || process.env.MQTT2_PASSWORD;
 const MQTT_TOPIC_2 = process.env.MQTT_TOPIC_2 || MQTT_TOPIC;
