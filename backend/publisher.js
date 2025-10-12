@@ -4,37 +4,46 @@
 
 const mqtt = require('mqtt');
 
-// Primary target (env-driven). Supports:
+// Primary target (hardcoded to HiveMQ Cloud). Supports:
 // - mqtts://<host>:8883 (TLS over TCP)
 // - wss://<host>:8884/mqtt (TLS over WebSocket)
-// Falls back to local ws:// for dev if not provided.
-const MQTT_URL = process.env.MQTT_URL || 'ws://localhost:8888';
-const MQTT_USERNAME = process.env.MQTT_USERNAME;
-const MQTT_PASSWORD = process.env.MQTT_PASSWORD;
-const MQTT_TOPIC = process.env.MQTT_TOPIC || 'aqits/measurements';
+// NOTE: Credentials are hardcoded per request. For production, prefer env vars.
+const MQTT_URL = 'mqtts://5505b4c10bd84f149fa523af0a274d2a.s1.eu.hivemq.cloud:8883';
+const MQTT_USERNAME = 'puro1';
+const MQTT_PASSWORD = 'PuroFuro1';
+const MQTT_TOPIC = 'aqits/measurements';
 const MQTT_RETAIN = (process.env.MQTT_RETAIN === '1' || process.env.MQTT_RETAIN === 'true');
 
-// Optional secondary target (e.g., cloud) to publish to both
-const MQTT_URL_2 = process.env.MQTT_URL_2;
+// Optional secondary target (e.g., publish to a second broker/topic)
+const MQTT_URL_2 = process.env.MQTT_URL_2; // e.g., wss://<host>:8884/mqtt
 const MQTT_USERNAME_2 = process.env.MQTT_USERNAME_2 || process.env.MQTT2_USERNAME;
 const MQTT_PASSWORD_2 = process.env.MQTT_PASSWORD_2 || process.env.MQTT2_PASSWORD;
 const MQTT_TOPIC_2 = process.env.MQTT_TOPIC_2 || MQTT_TOPIC;
 
 function makeClient(url, username, password) {
   if (!url) return null;
-  return mqtt.connect(url, {
+  const opts = {
     clientId: 'aqits-publisher-' + Math.random().toString(16).slice(2),
     username: username,
     password: password,
-    protocol: url.startsWith('wss') ? 'wss' : url.startsWith('ws') ? 'ws' : undefined,
     reconnectPeriod: 2000,
-  });
+  };
+  if (url.startsWith('wss')) opts.protocol = 'wss';
+  else if (url.startsWith('ws')) opts.protocol = 'ws';
+  console.log('[publisher] connecting to', url);
+  return mqtt.connect(url, opts);
 }
 
-const clients = [
-  { client: makeClient(MQTT_URL, MQTT_USERNAME, MQTT_PASSWORD), topic: MQTT_TOPIC, label: 'primary' },
-  { client: makeClient(MQTT_URL_2, MQTT_USERNAME_2, MQTT_PASSWORD_2), topic: MQTT_TOPIC_2, label: 'secondary' },
-].filter(c => !!c.client);
+const targets = [];
+if (MQTT_URL) targets.push({ url: MQTT_URL, username: MQTT_USERNAME, password: MQTT_PASSWORD, topic: MQTT_TOPIC, label: 'primary' });
+if (MQTT_URL_2) targets.push({ url: MQTT_URL_2, username: MQTT_USERNAME_2, password: MQTT_PASSWORD_2, topic: MQTT_TOPIC_2, label: 'secondary' });
+
+if (targets.length === 0) {
+  console.error('[publisher] No MQTT_URL (or MQTT_URL_2) provided. Please set environment variables to a cloud broker (e.g., HiveMQ).');
+  process.exit(1);
+}
+
+const clients = targets.map(t => ({ client: makeClient(t.url, t.username, t.password), topic: t.topic, label: t.label })).filter(c => !!c.client);
 
 clients.forEach(({ client, label, topic }) => {
   client.on('connect', () => {

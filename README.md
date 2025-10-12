@@ -39,6 +39,18 @@ Notes:
 - The browser does not connect to MQTT directly for the map; it consumes `/api/stream` which bridges MQTT to SSE on the server. This keeps credentials and TLS on the server side.
 - The publisher can push to two brokers at once (e.g., local and HiveMQ) using `MQTT_URL` and `MQTT_URL_2`.
 
+## Store data in MongoDB Atlas (optional)
+You can persist all incoming measurements to MongoDB Atlas using the ingestor script:
+
+1) Configure MongoDB in `.env.local`:
+  - `MONGODB_URI=mongodb+srv://<user>:<pass>@<cluster>/?retryWrites=true&w=majority&appName=<app>`
+  - `MONGODB_DB=aqits` (default)
+  - `MONGODB_COLLECTION=measurements` (default)
+2) Run the ingestor (from `aqits/`):
+  - `npm run backend:ingestor`
+
+The ingestor subscribes to `MQTT_TOPIC` and inserts each JSON message. It creates helpful indexes on `ts` and `(locationId, ts)` and stores timestamps as both Date (`ts`) and epoch milliseconds (`tsMs`).
+
 ## Offline/local development (optional)
 If you prefer to run locally without HiveMQ:
 
